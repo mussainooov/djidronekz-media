@@ -3,6 +3,18 @@ import math, random, sys, os
 from functools import lru_cache
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
+_orig_draw = ImageDraw.Draw
+
+
+def _blend_draw(im, mode=None):
+    d = _orig_draw(im, mode)
+    if im.mode == 'RGBA' and getattr(im, '_blend', False):
+        d.draw = Image.core.draw(im.im, 1)
+    return d
+
+
+ImageDraw.Draw = _blend_draw
+
 W, H, FPS = 1080, 1920, 30
 DUR = 34.5
 FLOOR = 1350
@@ -216,6 +228,20 @@ def draw_item(d, kind, hx, hy, dx, dy, t, k=0, A=None, img=None):
         a = math.atan2(dx, dy) + math.radians(75) * (1 if dx >= 0 or dy > 0 else 1)
         f = 1 if A is None else 1
         draw_sword(d, hx, hy, math.sin(a), math.cos(a), k)
+    elif kind == 'pick':
+        a = math.atan2(dx, dy) + math.radians(75)
+        ux, uy = math.sin(a), math.cos(a)
+        nx, ny = -uy, ux
+        def q(a0, b0, w, col):
+            d.polygon([(hx + ux * a0 + nx * w, hy + uy * a0 + ny * w), (hx + ux * b0 + nx * w, hy + uy * b0 + ny * w),
+                       (hx + ux * b0 - nx * w, hy + uy * b0 - ny * w), (hx + ux * a0 - nx * w, hy + uy * a0 - ny * w)], fill=col)
+        q(-30, 170, 9, tint((110, 70, 35), k))
+        tx, ty = hx + ux * 160, hy + uy * 160
+        for sgn in (1, -1):
+            d.polygon([(tx + nx * 10 * sgn - ux * 14, ty + ny * 10 * sgn - uy * 14), (tx + nx * 95 * sgn - ux * 40, ty + ny * 95 * sgn - uy * 40),
+                       (tx + nx * 85 * sgn - ux * 60, ty + ny * 85 * sgn - uy * 60), (tx - ux * 28, ty - uy * 28)], fill=tint((25, 95, 105), k))
+            d.polygon([(tx + nx * 10 * sgn - ux * 18, ty + ny * 10 * sgn - uy * 18), (tx + nx * 85 * sgn - ux * 42, ty + ny * 85 * sgn - uy * 42),
+                       (tx - ux * 28, ty - uy * 28)], fill=tint((95, 228, 222), k))
     elif kind == 'milk':
         cx, cy = hx + dx * 30, hy + dy * 30
         d.polygon([(cx - 45, cy - 40), (cx + 45, cy - 40), (cx + 35, cy + 40), (cx - 35, cy + 40)], fill=(150, 150, 160))
@@ -297,10 +323,11 @@ def wither_rects(cx, cy, t, tail_amp=1.0):
     return R
 
 
-def draw_wither(img, cx, cy, t, flash=0.0, white=0.0, armor=0.0, scale=1.0, A=None):
+def draw_wither(img, cx, cy, t, flash=0.0, white=0.0, armor=0.0, scale=1.0, A=None, blue=0.0):
     # tail polygon chain
     d = ImageDraw.Draw(img)
     def col(c):
+        c = tint(c, blue, (70, 110, 230))
         c = tint(c, flash, (255, 60, 60))
         return tint(c, white, (255, 255, 255))
     if armor > 0:
@@ -673,7 +700,7 @@ def swing_angle(t, hits, rest=35):
 
 
 def render_world(t, A):
-    img = Image.new('RGBA', (W, H))
+    img = Image.new('RGBA', (W, H)); img._blend = True
     img.paste(A['wall'], (0, 0))
     img.paste(A['floor'], (0, FLOOR))
     # lava falls
