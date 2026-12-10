@@ -8,6 +8,8 @@ from render import (W, H, FPS, FLOOR, YEL, WHT, RED, font, clamp, ease_out, ease
                     text_img, paste_center, caption, rule, subscribe_img, poly_rect)
 
 DUR = 42.0
+import os as _os
+STRETCH = float(_os.environ.get('STRETCH', '1'))
 BLUE = (120, 200, 255)
 NR_PAL = [(110, 38, 38), (125, 46, 44), (95, 32, 34), (140, 56, 52), (82, 26, 30)]
 BR_PAL = [(46, 22, 27), (54, 26, 31), (40, 19, 23), (60, 30, 34)]
@@ -689,7 +691,7 @@ def texts(img, t):
 
 
 def frame(i, A):
-    t = i / FPS
+    t = i / FPS / STRETCH
     if FREEZE0 <= t < FREEZE1:
         img = world_frame(FREEZE_AT, A, int(FREEZE_AT * FPS)).convert('RGB')
         img = ImageEnhance.Color(img).enhance(0.35).convert('RGBA')
@@ -735,7 +737,7 @@ if __name__ == '__main__':
         for ts in sys.argv[2:]:
             frame(int(round(float(ts) * FPS)), A).save(f'v2_{ts}.png')
         sys.exit()
-    n = int(DUR * FPS)
+    n = int(round(DUR * STRETCH * FPS))
     with mp.Pool(4) as pool:
         for b in pool.imap(worker, range(n), chunksize=4):
             sys.stdout.buffer.write(b)
